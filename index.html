@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://rsms.me/">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+    <style>
+      :root {
+        font-family: Inter, sans-serif;
+        font-feature-settings: 'liga' 1, 'calt' 1; /* fix for Chrome */
+      }
+      @supports (font-variation-settings: normal) {
+        :root { font-family: InterVariable, sans-serif; }
+      }
+      html, body { margin: 0; height: 100%; }
+      body { display: flex; }
+    </style>
+
+    <title>Rhizome</title>
+</head>
+<body>
+    <rhizome-app></rhizome-app>
+
+    <script type="module" src="automerge-groups.js"></script>
+    <script type="module" src="plugin-manager.js"></script>
+    <script type="module" src="group-manager.js"></script>
+    <script type="module" src="rhizome-app.js"></script>
+</body>
+</html>
