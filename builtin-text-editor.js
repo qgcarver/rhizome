@@ -28,20 +28,29 @@ export default { __doctype: 'string', name: 'Text', doctype: 'string', _styles: 
 
   connectedCallback() {
     this.attachShadow({ mode: 'open' });
-    this.appendAt(this.$, 'main', 'shell');
-    const shell = this.query('.shell');
-    this.bind(shell, 'focus', () => { this._focused = true; this.render(); });
-    this.bind(shell, 'blur', () => { this._focused = false; this.render(); });
-    this.bind(shell, 'keydown', e => this._onKey(e));
-    this.bind(shell, 'mousedown', e => { e.preventDefault(); this._onClick(e); shell.focus(); });
+    this.$.append(this.defStyleEl('main'), this.defEl('shell'));
+    const shell = this.$.querySelector('.shell');
+    shell.addEventListener('focus', () => { this._focused = true; this.render(); });
+    shell.addEventListener('blur', () => { this._focused = false; this.render(); });
+    shell.addEventListener('keydown', e => this._onKey(e));
+    shell.addEventListener('mousedown', e => { e.preventDefault(); this._onClick(e); shell.focus(); });
   }
 
-  open(handle, opts) {
-    super.open(handle, opts);
-    this._Automerge = opts?.Automerge;
+  open(handle, ctx) {
+    super.open(handle, ctx);
+    this._Automerge = this.Automerge;
     this._pos = 0;
     this._sel = null;
     this._ensureContent();
+    this._onChange = () => this.render();
+    handle.on('change', this._onChange);
+    this.render();
+  }
+
+  close() {
+    if (this._handle && this._onChange) this._handle.off('change', this._onChange);
+    this._onChange = null;
+    super.close();
   }
 
   _getText() {
@@ -115,8 +124,8 @@ export default { __doctype: 'string', name: 'Text', doctype: 'string', _styles: 
   }
 
   render() {
-    const linesEl = this.query('.lines');
-    const gutter = this.query('.gutter');
+    const linesEl = this.$.querySelector('.lines');
+    const gutter = this.$.querySelector('.gutter');
     if (!this._handle || !linesEl) return;
     const doc = this.doc();
     if (!doc) { linesEl.textContent = '(loading...)'; return; }
@@ -325,6 +334,6 @@ export default { __doctype: 'string', name: 'Text', doctype: 'string', _styles: 
     const newPos = this._rowColToPos(row, col, lines);
     this._moveTo(newPos, e.shiftKey);
     this.render();
-    this.query('.shell').focus();
+    this.$.querySelector('.shell').focus();
   }
 }` };

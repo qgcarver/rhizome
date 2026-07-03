@@ -56,39 +56,64 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
 
   connectedCallback() {
     this.attachShadow({ mode: 'open' });
-    this.appendAt(this.$, 'main', 'shell');
-    this.delegate('click', '.dl-btn', () => this._download());
-    this.delegate('click', '.stash-btn', () => this._toggleStash());
-    this.delegate('click', '.expand-btn', () => this._toggleAll());
-    this.delegate('click', '.history-btn', () => this._toggleHistory());
-    this.bind(this.query('.slider'), 'input', () => this._onScrub());
+    this.$.append(this.defStyleEl('main'), this.defEl('shell'));
+    this._delegate('click', '.dl-btn', () => this._download());
+    this._delegate('click', '.stash-btn', () => this._toggleStash());
+    this._delegate('click', '.expand-btn', () => this._toggleAll());
+    this._delegate('click', '.history-btn', () => this._toggleHistory());
+    this.$.querySelector('.slider').addEventListener('input', () => this._onScrub());
   }
 
-  open(handle, opts) {
-    super.open(handle, opts);
+  _delegate(type, selector, fn) {
+    this.$.addEventListener(type, e => {
+      const m = e.target?.closest?.(selector);
+      if (m && this.$.contains(m)) fn.call(m, e);
+    });
+  }
+
+  _buildEl(desc) {
+    if (desc instanceof HTMLElement) return desc;
+    if (typeof desc === 'string') return document.createTextNode(desc);
+    const el = document.createElement(desc.type || 'div');
+    for (const c of (desc.classes || [])) el.classList.add(c);
+    for (const [k, v] of Object.entries(desc.attrs || {})) el.setAttribute(k, v);
+    for (const ch of (desc.children || [])) {
+      if (ch == null || ch === false) continue;
+      el.appendChild(this._buildEl(ch));
+    }
+    return el;
+  }
+
+  open(handle, ctx) {
+    super.open(handle, ctx);
     this._scrubbing = false;
     this._historyOpen = false;
     this._expandMode = 'restore';
     this._viewingStash = !!this._stash?.viewingStash;
-    this.query('.slider').classList.add('hidden');
-    this.query('.slider-label').classList.add('hidden');
-    this.query('.dl-btn').classList.add('hidden');
-    this.query('.history-btn').textContent = 'Load History';
-    this.query('.stash-btn').classList.toggle('active', this._viewingStash);
-    this.query('.expand-btn').textContent = 'Collapse All';
+    this.$.querySelector('.slider').classList.add('hidden');
+    this.$.querySelector('.slider-label').classList.add('hidden');
+    this.$.querySelector('.dl-btn').classList.add('hidden');
+    this.$.querySelector('.history-btn').textContent = 'Load History';
+    this.$.querySelector('.stash-btn').classList.toggle('active', this._viewingStash);
+    this.$.querySelector('.expand-btn').textContent = 'Collapse All';
+    this._onChange = () => this.render();
+    handle.on('change', this._onChange);
+    this.render();
   }
 
   close() {
     this._heads = [];
     this._historyOpen = false;
     this._scrubbing = false;
+    if (this._handle && this._onChange) this._handle.off('change', this._onChange);
+    this._onChange = null;
     super.close();
   }
 
   _toggleStash() {
     this._viewingStash = !this._viewingStash;
     this._stash.viewingStash = this._viewingStash;
-    this.query('.stash-btn').classList.toggle('active', this._viewingStash);
+    this.$.querySelector('.stash-btn').classList.toggle('active', this._viewingStash);
     this.render();
   }
 
@@ -97,20 +122,20 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
     const cur = this._expandMode || 'restore';
     const next = modes[(modes.indexOf(cur) + 1) % 3];
     this._expandMode = next;
-    const out = this.query('.out');
+    const out = this.$.querySelector('.out');
     if (next === 'collapse') {
       out.querySelectorAll('.collapsible').forEach(n => n.classList.add('hidden'));
       out.querySelectorAll('.preview').forEach(p => p.classList.remove('hidden'));
       out.querySelectorAll('.toggle').forEach(t => { if (t.textContent.trim()) t.textContent = '▶'; });
-      this.query('.expand-btn').textContent = 'Expand All';
+      this.$.querySelector('.expand-btn').textContent = 'Expand All';
     } else if (next === 'expand') {
       out.querySelectorAll('.collapsible').forEach(n => n.classList.remove('hidden'));
       out.querySelectorAll('.preview').forEach(p => p.classList.add('hidden'));
       out.querySelectorAll('.toggle').forEach(t => { if (t.textContent.trim()) t.textContent = '▼'; });
-      this.query('.expand-btn').textContent = 'Restore';
+      this.$.querySelector('.expand-btn').textContent = 'Restore';
     } else {
       this._applyStashedState(out);
-      this.query('.expand-btn').textContent = 'Collapse All';
+      this.$.querySelector('.expand-btn').textContent = 'Collapse All';
     }
   }
 
@@ -132,16 +157,16 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
   _toggleHistory() {
     this._historyOpen = !this._historyOpen;
     if (this._historyOpen) {
-      this.query('.history-btn').textContent = 'Live';
-      this.query('.slider').classList.remove('hidden');
-      this.query('.slider-label').classList.remove('hidden');
-      this.query('.dl-btn').classList.remove('hidden');
+      this.$.querySelector('.history-btn').textContent = 'Live';
+      this.$.querySelector('.slider').classList.remove('hidden');
+      this.$.querySelector('.slider-label').classList.remove('hidden');
+      this.$.querySelector('.dl-btn').classList.remove('hidden');
       this._buildHeads();
     } else {
-      this.query('.history-btn').textContent = 'Load History';
-      this.query('.slider').classList.add('hidden');
-      this.query('.slider-label').classList.add('hidden');
-      this.query('.dl-btn').classList.add('hidden');
+      this.$.querySelector('.history-btn').textContent = 'Load History';
+      this.$.querySelector('.slider').classList.add('hidden');
+      this.$.querySelector('.slider-label').classList.add('hidden');
+      this.$.querySelector('.dl-btn').classList.add('hidden');
       this._scrubbing = false;
       this._heads = [];
       this.render();
@@ -151,7 +176,7 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
   _buildHeads() {
     if (!this._handle) { this._heads = []; return; }
     this._heads = this._handle.history() || [];
-    const slider = this.query('.slider');
+    const slider = this.$.querySelector('.slider');
     const max = Math.max(0, this._heads.length - 1);
     slider.max = String(max);
     if (this._stash.JSONHistoryIdx != null && this._stash.JSONHistoryIdx <= max) {
@@ -165,7 +190,7 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
   }
 
   _onScrub() {
-    const slider = this.query('.slider');
+    const slider = this.$.querySelector('.slider');
     const idx = parseInt(slider.value);
     const max = parseInt(slider.max);
     this._scrubbing = idx < max;
@@ -181,10 +206,10 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
   }
 
   _updateLabel() {
-    const slider = this.query('.slider');
+    const slider = this.$.querySelector('.slider');
     const idx = parseInt(slider.value);
     const max = parseInt(slider.max);
-    const label = this.query('.slider-label');
+    const label = this.$.querySelector('.slider-label');
     if (max === 0) {
       label.textContent = '';
     } else if (idx >= max) {
@@ -196,7 +221,7 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
 
   _download() {
     if (!this._handle) return;
-    const idx = parseInt(this.query('.slider').value);
+    const idx = parseInt(this.$.querySelector('.slider').value);
     const viewHandle = this._handle.view(this._heads[idx]);
     const doc = viewHandle.doc();
     if (!doc) return;
@@ -276,7 +301,7 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
       if (isCompound) {
         const hide = collapsed[childPath] !== false;
         toggle.textContent = hide ? '▶' : '▼';
-        this.appendAt(row, toggle, keyEl);
+        row.append(toggle, keyEl);
 
         const bracket = this.defEl('bracket');
         const keys = Object.keys(child);
@@ -295,8 +320,8 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
         if (previewInner.length > 40) previewInner = previewInner.slice(0, 37) + '…';
         const previewStr = Array.isArray(child) ? '[' + previewInner + ']' : '{' + previewInner + '}';
         bracket.textContent = ': ' + sizeStr;
-        this.appendAt(row, bracket);
-        const previewSpan = this.buildElement({type:'span', classes:['bracket', 'preview'].concat(hide ? [] : ['hidden']), children:[previewStr]});
+        row.append(bracket);
+        const previewSpan = this._buildEl({type:'span', classes:['bracket', 'preview'].concat(hide ? [] : ['hidden']), children:[previewStr]});
         row.appendChild(previewSpan);
 
         const childNode = this._buildTree(child, false, childPath);
@@ -317,10 +342,10 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
       } else if (typeof child === 'string' && child.includes('\\n')) {
         const hide = collapsed[childPath] !== false;
         toggle.textContent = hide ? '▶' : '▼';
-        this.appendAt(row, toggle, keyEl);
+        row.append(toggle, keyEl);
         row.appendChild(document.createTextNode(': '));
-        const str = this.buildElement({type:'span', classes:['str', 'preview'].concat(hide ? [] : ['hidden']), children:[JSON.stringify(child)]});
-        const pre = this.buildElement({type:'div', classes:['str-formatted', 'collapsible'].concat(hide ? ['hidden'] : []), children:[child]});
+        const str = this._buildEl({type:'span', classes:['str', 'preview'].concat(hide ? [] : ['hidden']), children:[JSON.stringify(child)]});
+        const pre = this._buildEl({type:'div', classes:['str-formatted', 'collapsible'].concat(hide ? ['hidden'] : []), children:[child]});
         pre.dataset.path = childPath;
         row.appendChild(str);
         node.appendChild(row);
@@ -336,7 +361,7 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
         });
       } else {
         toggle.textContent = ' ';
-        this.appendAt(row, toggle, keyEl);
+        row.append(toggle, keyEl);
         row.appendChild(document.createTextNode(': '));
         row.appendChild(this._valNode(child));
         node.appendChild(row);
@@ -346,14 +371,14 @@ export default { __doctype: 'string', name: 'JSON', doctype: '*', _styles: {
   }
 
   _showDoc(doc) {
-    const out = this.query('.out');
+    const out = this.$.querySelector('.out');
     out.replaceChildren();
     if (!doc) { out.textContent = '(loading...)'; return; }
     out.appendChild(this._buildTree(doc, true));
   }
 
   render() {
-    const out = this.query('.out');
+    const out = this.$.querySelector('.out');
     if (!this._handle || !out) return;
     if (this._scrubbing) return;
     const doc = this._viewingStash ? this._stash : this._handle.doc();
