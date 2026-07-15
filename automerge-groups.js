@@ -17,7 +17,7 @@ await Automerge.initializeWasm(
 const STORAGE_KEY = 'automerge-groups';
 const SERVERS_KEY = 'automerge-recent-servers';
 const PLUGINS_KEY = 'rhizome-plugins';
-const DEFAULT_SERVER = 'wss://sync.automerge.org';
+const DEFAULT_SERVER = 'wss://sync3.automerge.org';
 
 const BUILTIN_PLUGIN_DEFS = [builtinJsonViewer, builtinTextEditor];
 
